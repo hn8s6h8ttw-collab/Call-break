@@ -62,6 +62,39 @@ button{font:inherit;cursor:pointer}
 #pn td:first-child{text-align:left;color:var(--mu)}
 #pn .neg{color:#d0453c}
 #pn .tot td{font-weight:700;border-bottom:0}
+
+/* Premium motion and table polish */
+#tb{overflow:hidden;isolation:isolate;transition:box-shadow .25s}
+#tb:after{content:"";position:absolute;inset:10px;border:1px solid #ffffff18;border-radius:15px;pointer-events:none}
+.seat{transition:transform .22s,background .22s,box-shadow .22s}
+.seat.on{background:#5b4318cc;box-shadow:0 0 0 3px #ffd45c33,0 0 18px #ffd45c66;animation:seatPulse 1.5s ease-in-out infinite}
+.card{transform-origin:50% 85%;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+#hand .card.ok{transform:translateY(-13px) scale(1.035);box-shadow:0 7px 16px #0008}
+#hand .card.ok:active{transform:translateY(-20px) scale(1.07)}
+#hand .card.no{opacity:.58;filter:grayscale(.3)}
+#tr .card{box-shadow:0 5px 14px #0008}
+#msg{transition:opacity .18s,transform .18s}
+#msg.pop{animation:msgPop .28s ease}
+#ov{backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#pn{animation:panelIn .28s cubic-bezier(.2,.8,.2,1)}
+#pn .btn{transition:transform .15s,filter .15s}
+#pn .btn:active,.btn:active{transform:scale(.96);filter:brightness(1.08)}
+@keyframes seatPulse{50%{box-shadow:0 0 0 5px #ffd45c22,0 0 22px #ffd45c77}}
+@keyframes msgPop{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes panelIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes dealIn{from{opacity:0;transform:translateY(24px) rotate(-8deg) scale(.86)}to{opacity:1;transform:none}}
+@keyframes trickWin{0%{filter:brightness(1)}40%{filter:brightness(1.7) drop-shadow(0 0 10px #ffd45c)}100%{filter:brightness(1)}}
+.card.deal{animation:dealIn .35s cubic-bezier(.2,.8,.2,1) both}
+.card.winner{animation:trickWin .65s ease}
+#hand .card:nth-child(1){animation-delay:0ms}#hand .card:nth-child(2){animation-delay:18ms}
+#hand .card:nth-child(3){animation-delay:36ms}#hand .card:nth-child(4){animation-delay:54ms}
+#hand .card:nth-child(5){animation-delay:72ms}#hand .card:nth-child(6){animation-delay:90ms}
+#hand .card:nth-child(7){animation-delay:108ms}#hand .card:nth-child(8){animation-delay:126ms}
+#hand .card:nth-child(9){animation-delay:144ms}#hand .card:nth-child(10){animation-delay:162ms}
+#hand .card:nth-child(11){animation-delay:180ms}#hand .card:nth-child(12){animation-delay:198ms}
+#hand .card:nth-child(13){animation-delay:216ms}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
 </style></head>
 <script>
 if ("serviceWorker" in navigator) {
@@ -71,7 +104,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <body><div id="app">
-<header><h1>Callbreak</h1><span id="rd"></span><div><button class="btn ghost" id="sn">Sound on</button><button class="btn ghost" id="sb">Scores</button></div></header>
+<header><h1>Callbreak</h1><span id="rd"></span><div><button class="btn ghost" id="sn">Sound on</button><button class="btn ghost" id="sb">Scores</button><button class="btn ghost" id="hb">History</button></div></header>
 <div id="tb">
 <div class="seat" id="s0"></div><div class="seat" id="s1"></div><div class="seat" id="s2"></div><div class="seat" id="s3"></div>
 <div id="tr"><div class="sl" id="t0"></div><div class="sl" id="t1"></div><div class="sl" id="t2"></div><div class="sl" id="t3"></div></div>
@@ -125,7 +158,7 @@ $('s'+p).innerHTML=`${av(p)}${N[p]}<small>Bid ${bid} · Won ${G.tk[p]}</small>`;
 const tx=G.t.find(x=>x.p==p),k=tx?tx.c.s+tx.c.r:'';if($('t'+p).dataset.k!=k){$('t'+p).dataset.k=k;$('t'+p).innerHTML=tx?cardH(tx.c,p===G.newP?'throw':''):''}}
 G.newP=-1;
 let h='';G.h[0].forEach((c,i)=>{const ok=G.wait&&G.ok.includes(c);
-h+=cardH(c,(G.wait?(ok?'ok':'no'):'')).replace('<div','<div data-i="'+i+'"')});
+h+=cardH(c,(G.wait?(ok?'ok':'no'):'deal')).replace('<div','<div data-i="'+i+'"')});
 $('hand').innerHTML=h;
 $('rd').textContent='Round '+Math.min(G.round+1,5)+' of 5';
 $('bidp').style.display=G.phase=='bid'?'block':'none'}
@@ -136,6 +169,30 @@ $('bb').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<button data-n="${n}">${n}</button>`
 $('bb').onclick=e=>{const n=e.target.dataset.n;if(!n||G.phase!='bid')return;
 G.bid[0]=+n;G.rev=true;G.phase='play';play()};
 function humanPick(){G.ok=legal(G.h[0],G.t);return new Promise(r=>{G.wait=r;render()})}
+
+
+const HISTORY_KEY='callbreak-history-v1';
+function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')}catch(e){return []}}
+function saveHistory(){try{
+ const rows=readHistory();const totals=total();
+ rows.unshift({date:new Date().toISOString(),score:totals[0],players:totals,rounds:G.sc.map(r=>[...r])});
+ localStorage.setItem(HISTORY_KEY,JSON.stringify(rows.slice(0,50)));
+}catch(e){}}
+function showHistory(){
+ const rows=readHistory();
+ let t='<h2>Game history</h2>';
+ if(!rows.length)t+='<p>No completed games yet. Finish all five rounds to save your first result.</p>';
+ else{
+  t+='<p>Your recent games, saved on this device.</p><table><tr><th>Date</th><th>Your score</th><th>Winner</th></tr>';
+  rows.slice(0,20).forEach(x=>{const best=Math.max(...x.players);const wi=x.players.indexOf(best);t+=`<tr><td>${new Date(x.date).toLocaleDateString()}</td><td>${Number(x.score).toFixed(1)}</td><td>${N[wi]}</td></tr>`});
+  t+='</table>';
+  const best=Math.max(...rows.map(x=>Number(x.score)||0));
+  t+=`<p><b>Personal best:</b> ${best.toFixed(1)} points · <b>Games:</b> ${rows.length}</p>`;
+ }
+ t+='<button class="btn" id="historyClose">Close</button>';
+ $('pn').innerHTML=t;$('ov').style.display='flex';
+ $('historyClose').onclick=()=>{$('ov').style.display='none'};
+}
 
 function startRound(){$('ov').style.display='none';const d=deck();G.h=[[],[],[],[]];
 d.forEach((c,i)=>G.h[i%4].push(c));G.h.forEach(sortH);G.tk=[0,0,0,0];G.t=[];G.turn=-1;G.rev=false;
@@ -148,12 +205,12 @@ for(let i=0;i<4;i++){const p=(G.lead+i)%4;G.turn=p;let c;
 if(p==0){$('msg').textContent=G.t.length?'Your turn':'Your lead';c=await humanPick()}
 else{render();await sleep(700);c=botPlay(p)}
 G.h[p]=G.h[p].filter(x=>x!==c);G.t.push({p,c});sfx.card();G.newP=p;render()}
-G.turn=-1;const w=winner(G.t);G.tk[w.p]++;G.lead=w.p;if(w.p==0)sfx.win();
+G.turn=-1;const w=winner(G.t);G.tk[w.p]++;G.lead=w.p;if(w.p==0)sfx.win();$('msg').classList.remove('pop');void $('msg').offsetWidth;$('msg').classList.add('pop');
 $('msg').textContent=(w.p==0?'You win':N[w.p]+' wins')+' the trick';render();await sleep(1100);}
 G.t=[];render();endRound()}
 
 function endRound(){const r=G.bid.map((b,p)=>Math.round((G.tk[p]>=b?b+(G.tk[p]-b)/10:-b)*10)/10);
-G.last={bid:[...G.bid],tk:[...G.tk]};G.sc.push(r);G.round++;G.mode=G.round>=5?'final':'next';$('msg').textContent='';sfx.end();try{(window.Kodular||window.AppInventor).setWebViewString('roundEnd')}catch(e){}showScores()}
+G.last={bid:[...G.bid],tk:[...G.tk]};G.sc.push(r);G.round++;G.mode=G.round>=5?'final':'next';if(G.round>=5)saveHistory();$('msg').textContent='';sfx.end();try{(window.Kodular||window.AppInventor).setWebViewString('roundEnd')}catch(e){}showScores()}
 function total(){return N.map((n,p)=>Math.round(G.sc.reduce((a,r)=>a+r[p],0)*10)/10)}
 function showScores(){const m=G.mode,tot=total();let t='';
 if(m=='start')t=`<h2>Callbreak</h2><p>Four players, 13 cards each, five rounds. Spades always beat other suits. Bid how many tricks you will win.</p><p>Follow the lead suit and play a higher card if you can. If you have no card of that suit, you must play a spade. Make your bid and you score the bid plus 0.1 per extra trick. Miss it and you lose the bid.</p>`;
@@ -167,6 +224,7 @@ $('pn').innerHTML=t;$('ov').style.display='flex';
 $('go').onclick=()=>{if(m=='view'){$('ov').style.display='none'}
 else if(m=='final'){G={round:0,sc:[],h:[[],[],[],[]],tk:[0,0,0,0],bid:[null,null,null,null],t:[],turn:-1,rev:false,wait:null,ok:[],phase:'',mode:'view'};startRound()}
 else{G.mode='view';startRound()}}}
+$('hb').onclick=()=>{if($('ov').style.display=='flex')return;showHistory()};
 $('sb').onclick=()=>{if($('ov').style.display=='flex')return;
 const was=G.mode;if(G.sc.length==0){return}G.mode='view';showScores();
 const b=$('go');const old=b.onclick;b.onclick=()=>{$('ov').style.display='none';G.mode=was}};
