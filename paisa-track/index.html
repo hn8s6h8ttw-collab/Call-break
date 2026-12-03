@@ -42,7 +42,7 @@ let db=load(),activeFilter='All',historyFilter='all';
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{expenses:[],friends:[],ledger:[],categories:DEFAULT_CATS}}catch(e){return{expenses:[],friends:[],ledger:[],categories:DEFAULT_CATS}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function money(n){return 'RM '+Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
-function dateToday(){return new Date().toISOString().slice(0,10)}
+function dateToday(){let d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day}
 function monthKey(d){return (d||'').slice(0,7)}
 function currentMonth(){return dateToday().slice(0,7)}
 function fmtDate(d){if(!d)return '';return new Date(d+'T12:00:00').toLocaleDateString('en-MY',{day:'numeric',month:'short',year:'numeric'})}
